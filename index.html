@@ -1,0 +1,170 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>供應商發貨決策儀表板</title>
+    <!-- 使用 CDN 載入 React 與 Tailwind -->
+    <script src="https://unpkg.com/react@18/umd/react.production.min.js"></script>
+    <script src="https://unpkg.com/react-dom@18/umd/react-dom.production.min.js"></script>
+    <script src="https://unpkg.com/@babel/standalone/babel.min.js"></script>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- 載入 Lucide 圖標 -->
+    <script src="https://unpkg.com/lucide@latest"></script>
+</head>
+<body class="bg-slate-50">
+    <div id="root"></div>
+
+    <script type="text/babel">
+        const { useState, useMemo, useEffect } = React;
+
+        // 模擬 Lucide 圖標組件
+        const Icon = ({ name, size = 16, className = "" }) => {
+            useEffect(() => {
+                if (window.lucide) {
+                    window.lucide.createIcons();
+                }
+            }, [name]);
+            return <i data-lucide={name} style={{ width: size, height: size }} className={className}></i>;
+        };
+
+        const App = () => {
+            const [data, setData] = useState(() => {
+                const savedData = localStorage.getItem('ecom_eval_v2');
+                return savedData ? JSON.parse(savedData) : {
+                    productName: '',
+                    dailyOrders: 0,
+                    shippingDays: 7,
+                    complaintRate: 0,
+                    lifecycle: 3,
+                };
+            });
+
+            const [showSaveMsg, setShowSaveMsg] = useState(false);
+
+            useEffect(() => {
+                localStorage.setItem('ecom_eval_v2', JSON.stringify(data));
+                setShowSaveMsg(true);
+                const timer = setTimeout(() => setShowSaveMsg(false), 2000);
+                return () => clearTimeout(timer);
+            }, [data]);
+
+            const evaluation = useMemo(() => {
+                let score = 0;
+                const breakdown = [];
+
+                let oScore = data.dailyOrders >= 20 ? 30 : data.dailyOrders >= 10 ? 25 : data.dailyOrders >= 5 ? 20 : data.dailyOrders >= 1 ? 10 : 0;
+                score += oScore;
+                breakdown.push({ label: '需求規模', val: `${data.dailyOrders}單`, score: oScore, max: 30, icon: "package" });
+
+                let sScore = 20;
+                if (data.shippingDays > 14) sScore -= 20;
+                else if (data.shippingDays > 10) sScore -= 10;
+                else if (data.shippingDays > 7) sScore -= 5;
+                const finalSScore = Math.max(0, sScore);
+                score += finalSScore;
+                breakdown.push({ label: '物流效率', val: `${data.shippingDays}天`, score: finalSScore, max: 20, icon: "truck" });
+
+                let qScore = data.complaintRate > 15 ? 0 : data.complaintRate > 10 ? 5 : data.complaintRate > 5 ? 12 : 20;
+                score += qScore;
+                breakdown.push({ label: '售後品質', val: `${data.complaintRate}%`, score: qScore, max: 20, icon: "target" });
+
+                let lScore = data.lifecycle >= 12 ? 30 : data.lifecycle >= 6 ? 25 : data.lifecycle >= 3 ? 15 : 5;
+                score += lScore;
+                breakdown.push({ label: '市場壽命', val: `${data.lifecycle}月`, score: lScore, max: 30, icon: "clock" });
+
+                let result = {};
+                if (score >= 76) {
+                    result = { title: '戰略資產：必須進現貨', desc: '產品表現極其優秀且穩定。現貨模式能大幅提升利潤。', color: 'text-rose-600', bg: 'bg-rose-50', border: 'border-rose-100', badge: 'bg-rose-600', icon: "trending-up" };
+                } else if (score >= 41) {
+                    result = { title: '轉型過渡：小量預售', desc: '建議採取「小量預售 + 部分現貨」，測試供應商配合度。', color: 'text-amber-600', bg: 'bg-amber-50', border: 'border-amber-100', badge: 'bg-amber-600', icon: "refresh-ccw" };
+                } else {
+                    result = { title: '初期驗證：一件代發', desc: '目前的數據顯示風險較高，建議維持低成本的一件代發模式。', color: 'text-sky-600', bg: 'bg-sky-50', border: 'border-sky-100', badge: 'bg-sky-600', icon: "clock" };
+                }
+                return { total: score, breakdown, result };
+            }, [data]);
+
+            return (
+                <div className="min-h-screen bg-slate-50 text-slate-800 p-4 md:p-8">
+                    <div className="max-w-6xl mx-auto">
+                        <nav className="flex flex-col md:flex-row md:items-center justify-between gap-4 mb-8">
+                            <div className="flex items-center gap-3">
+                                <div className="bg-slate-900 p-2.5 rounded-xl"><Icon name="layout-dashboard" className="text-white" size={24} /></div>
+                                <div><h1 className="text-xl font-bold">供應商發貨決策儀表板</h1><p className="text-slate-500 text-xs">數據已自動儲存至本機瀏覽器</p></div>
+                            </div>
+                            <button onClick={() => {if(confirm('重置所有數據？')) setData({productName:'', dailyOrders:0, shippingDays:7, complaintRate:0, lifecycle:3})}} className="px-4 py-2 text-sm bg-white border border-slate-200 rounded-lg hover:bg-slate-50 transition-all">重置</button>
+                        </nav>
+
+                        <div className="grid grid-cols-1 lg:grid-cols-12 gap-8">
+                            <div className="lg:col-span-5 space-y-6">
+                                <div className="bg-white p-6 rounded-2xl shadow-sm border border-slate-200">
+                                    <h2 className="text-sm font-bold mb-6 flex items-center gap-2 tracking-widest uppercase">參數設定</h2>
+                                    <div className="space-y-8">
+                                        <div>
+                                            <label className="text-xs font-bold text-slate-500 mb-2 block uppercase">當前產品</label>
+                                            <input type="text" className="w-full bg-slate-50 border border-slate-200 rounded-xl px-4 py-2 text-sm focus:outline-none focus:border-slate-900" value={data.productName} onChange={e => setData({...data, productName: e.target.value})} placeholder="輸入產品名..." />
+                                        </div>
+                                        <div>
+                                            <div className="flex justify-between mb-2"><label className="text-xs font-bold text-slate-500 uppercase">每日訂單: {data.dailyOrders}</label></div>
+                                            <input type="range" min="0" max="50" className="w-full h-1.5 bg-slate-100 rounded-lg accent-slate-900" value={data.dailyOrders} onChange={e => setData({...data, dailyOrders: parseInt(e.target.value)})} />
+                                        </div>
+                                        <div>
+                                            <div className="flex justify-between mb-2"><label className="text-xs font-bold text-slate-500 uppercase">物流天數: {data.shippingDays}</label></div>
+                                            <input type="range" min="1" max="30" className="w-full h-1.5 bg-slate-100 rounded-lg accent-slate-900" value={data.shippingDays} onChange={e => setData({...data, shippingDays: parseInt(e.target.value)})} />
+                                        </div>
+                                        <div>
+                                            <div className="flex justify-between mb-2"><label className="text-xs font-bold text-slate-500 uppercase">售後率: {data.complaintRate}%</label></div>
+                                            <input type="range" min="0" max="50" className="w-full h-1.5 bg-slate-100 rounded-lg accent-slate-900" value={data.complaintRate} onChange={e => setData({...data, complaintRate: parseInt(e.target.value)})} />
+                                        </div>
+                                        <div>
+                                            <label className="text-xs font-bold text-slate-500 uppercase block mb-2">生命週期</label>
+                                            <div className="grid grid-cols-4 gap-2">
+                                                {[1, 3, 6, 12].map(m => (
+                                                    <button key={m} onClick={() => setData({...data, lifecycle: m})} className={`py-2 text-xs font-bold rounded-xl border ${data.lifecycle === m ? 'bg-slate-900 text-white' : 'bg-white text-slate-500 border-slate-200'}`}>{m === 12 ? '1Y+' : `${m}M`}</button>
+                                                ))}
+                                            </div>
+                                        </div>
+                                    </div>
+                                </div>
+                            </div>
+
+                            <div className="lg:col-span-7 space-y-6">
+                                <div className={`p-8 rounded-3xl border-2 transition-all ${evaluation.result.bg} ${evaluation.result.border}`}>
+                                    <div className="flex flex-col md:flex-row justify-between items-center gap-6">
+                                        <div className="flex-1 text-center md:text-left">
+                                            <span className={`inline-block px-3 py-1 rounded-full text-[10px] font-black text-white mb-4 ${evaluation.result.badge}`}>建議模式：{evaluation.result.title.split('：')[1]}</span>
+                                            <h2 className={`text-3xl font-black mb-3 ${evaluation.result.color}`}>{evaluation.result.title.split('：')[0]}</h2>
+                                            <p className="text-slate-600 text-sm">{evaluation.result.desc}</p>
+                                        </div>
+                                        <div className="bg-white rounded-3xl p-6 shadow-sm min-w-[140px] text-center">
+                                            <span className="text-xs font-bold text-slate-400">總得分</span>
+                                            <div className="text-5xl font-black">{evaluation.total}</div>
+                                        </div>
+                                    </div>
+                                </div>
+
+                                <div className="bg-white rounded-2xl border border-slate-200 divide-y divide-slate-50">
+                                    {evaluation.breakdown.map((item, idx) => (
+                                        <div key={idx} className="p-4 px-6 flex items-center justify-between">
+                                            <div className="flex items-center gap-4">
+                                                <div className="p-2 bg-slate-50 rounded-lg"><Icon name={item.icon} className="text-slate-500" size={16} /></div>
+                                                <div><p className="text-sm font-bold text-slate-700">{item.label}</p><p className="text-[10px] text-slate-400">{item.val}</p></div>
+                                            </div>
+                                            <div className="text-right">
+                                                <p className="text-sm font-black">{item.score} <span className="text-slate-200">/ {item.max}</span></p>
+                                            </div>
+                                        </div>
+                                    ))}
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            );
+        };
+
+        const root = ReactDOM.createRoot(document.getElementById('root'));
+        root.render(<App />);
+    </script>
+</body>
+</html>
